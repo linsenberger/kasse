@@ -160,6 +160,19 @@ button.kpi{text-align:left;width:100%}
 .month b{display:block;font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .month span{font-size:12px;color:var(--mute)}
 .pay.kas{background:var(--gold);border-color:var(--gold);color:#3a2a05}
+.kpill{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;min-height:42px;border-radius:12px;background:#3a2e10;color:var(--gold);font-weight:800;font-size:15px}
+.kpill:active{transform:scale(.98)}
+.ktag{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;background:#3a2e10;color:var(--gold);white-space:nowrap}
+.cat.k span{color:var(--gold)}
+.cat.k{background:#221d10}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card2);border-radius:12px;padding:4px;margin-bottom:12px}
+.seg2 button{min-height:40px;border-radius:9px;font-weight:700;font-size:14px;color:var(--mute)}
+.seg2 button.on{background:#2c323d;color:var(--ink)}
+.cnt{display:flex;align-items:center;gap:8px}
+.cnt button{width:46px;height:46px;flex:none;border-radius:12px;background:var(--card2);font-size:22px;font-weight:700}
+.cnt input{text-align:center;font-weight:800;font-size:18px}
+.ksec{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+.ksec h3{font-size:15px;margin:10px 0 2px;color:var(--gold)}
 .delta{position:absolute;right:16px;top:14px;font-weight:800;font-size:18px;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .delta.up{color:#5fe39a}.delta.down{color:#ff8a98}
 #prost{position:fixed;inset:0;z-index:95;display:grid;place-items:center;pointer-events:none}
@@ -233,31 +246,35 @@ const DBK='mk-db';
 const DEF_CAT=[
  ['Zu spät zum Training',500],['Zu spät zum Spiel',1000],['Training unentschuldigt verpasst',1000],['Spiel unentschuldigt verpasst',2500],
  ['Absage zu spät (unter 24 h)',500],['Ausrüstung / Trikot vergessen',500],['Gelbe Karte wegen Meckern',500],['Unnötige 2 Minuten',500],
- ['Rote Karte',1500],['Handy in der Kabine',200],['7m verworfen',100],['Kabinen- / Getränkedienst vergessen',500]
+ ['Rote Karte',1500],['Handy in der Kabine',200],['7m verworfen',100],['Kabinen- / Getränkedienst vergessen',500],
+ ['Orden',500],['30 Tore geworfen',1,'kasten'],['40 Tore geworfen',1,'kasten'],['50 Tore geworfen',1,'kasten']
 ];
-function defDB(){return {v:1,players:[],catalog:DEF_CAT.map(([name,amount])=>({id:uid(),name,amount})),fines:[],expenses:[],kasten:[],settings:{team:'',start:0,kasten:1500,lastBackup:0,created:Date.now()}}}
+function defDB(){return {v:1,players:[],catalog:DEF_CAT.map(([name,amount,unit])=>({id:uid(),name,unit:unit||'eur',amount})),fines:[],kfines:[],expenses:[],kasten:[],settings:{team:'',start:0,kasten:1500,mig:2,lastBackup:0,created:Date.now()}}}
+const kcount=v=>{const n=Math.round(Number(v));return Number.isFinite(n)&&n>=1&&n<=20?n:0};
 const cents=v=>{const n=Math.round(Number(v));return Number.isFinite(n)&&n>0?Math.min(n,10000000):0};
 function normDB(d){
  if(!d||typeof d!=='object')return null;
  const o=defDB();o.catalog=[];
  o.players=(Array.isArray(d.players)?d.players:[]).filter(p=>p&&p.id&&String(p.name||'').trim()).map(p=>({id:String(p.id),name:String(p.name).trim().slice(0,40),archived:!!p.archived,created:+p.created||Date.now()}));
  const pids=new Set(o.players.map(p=>p.id));
- o.catalog=(Array.isArray(d.catalog)?d.catalog:[]).filter(c=>c&&c.id&&String(c.name||'').trim()&&cents(c.amount)).map(c=>({id:String(c.id),name:String(c.name).trim().slice(0,60),amount:cents(c.amount)}));
+ o.catalog=(Array.isArray(d.catalog)?d.catalog:[]).filter(c=>c&&c.id&&String(c.name||'').trim()).map(c=>{const k=c.unit==='kasten',a=k?kcount(c.amount):cents(c.amount);return a?{id:String(c.id),name:String(c.name).trim().slice(0,60),unit:k?'kasten':'eur',amount:a}:null}).filter(Boolean);
  o.fines=(Array.isArray(d.fines)?d.fines:[]).filter(f=>f&&f.id&&pids.has(String(f.pid))&&cents(f.amount)&&isKey(f.date)).map(f=>({id:String(f.id),pid:String(f.pid),cid:f.cid?String(f.cid):null,name:String(f.name||'Strafe').trim().slice(0,60)||'Strafe',amount:cents(f.amount),date:f.date,note:String(f.note||'').slice(0,200),paid:!!f.paid,paidDate:f.paid&&isKey(f.paidDate)?f.paidDate:(f.paid?f.date:null),via:f.paid&&f.via==='kasten'&&f.kid?'kasten':null,kid:f.paid&&f.via==='kasten'&&f.kid?String(f.kid):null,created:+f.created||Date.now()}));
  o.kasten=(Array.isArray(d.kasten)?d.kasten:[]).filter(k=>k&&k.id&&pids.has(String(k.pid))&&isKey(k.date)).map(k=>({id:String(k.id),pid:String(k.pid),date:k.date,value:cents(k.value),created:+k.created||Date.now()})).filter(k=>o.fines.some(x=>x.kid===k.id));
  for(const x of o.fines)if(x.kid&&!o.kasten.some(k=>k.id===x.kid)){x.via=null;x.kid=null}
+ o.kfines=(Array.isArray(d.kfines)?d.kfines:[]).filter(x=>x&&x.id&&pids.has(String(x.pid))&&isKey(x.date)&&kcount(x.count)).map(x=>({id:String(x.id),pid:String(x.pid),cid:x.cid?String(x.cid):null,name:String(x.name||'Kasten').trim().slice(0,60)||'Kasten',count:kcount(x.count),date:x.date,note:String(x.note||'').slice(0,200),done:!!x.done,doneDate:x.done&&isKey(x.doneDate)?x.doneDate:(x.done?x.date:null),created:+x.created||Date.now()}));
  o.expenses=(Array.isArray(d.expenses)?d.expenses:[]).filter(x=>x&&x.id&&cents(x.amount)&&isKey(x.date)).map(x=>({id:String(x.id),name:String(x.name||'Ausgabe').trim().slice(0,60)||'Ausgabe',amount:cents(x.amount),date:x.date,note:String(x.note||'').slice(0,200),created:+x.created||Date.now()}));
- const st=d.settings||{};o.settings={team:String(st.team||'').slice(0,40),start:Math.max(-10000000,Math.min(10000000,Math.round(Number(st.start))||0)),kasten:cents(st.kasten)||1500,lastBackup:+st.lastBackup||0,created:+st.created||Date.now()};
+ const st=d.settings||{};o.settings={team:String(st.team||'').slice(0,40),start:Math.max(-10000000,Math.min(10000000,Math.round(Number(st.start))||0)),kasten:cents(st.kasten)||1500,mig:+st.mig||0,lastBackup:+st.lastBackup||0,created:+st.created||Date.now()};
  return o;
 }
 let DB=null;
-function loadDB(){const raw=LS.get(DBK,null);DB=raw?normDB(raw):null;if(!DB){DB=defDB();LS.set(DBK,DB)}}
+function loadDB(){const raw=LS.get(DBK,null);DB=raw?normDB(raw):null;if(!DB){DB=defDB();LS.set(DBK,DB)}
+ if((DB.settings.mig||0)<2){const have=new Set(DB.catalog.map(c=>c.name.toLowerCase()));for(const [name,amount,unit] of DEF_CAT.slice(-4))if(!have.has(name.toLowerCase()))DB.catalog.push({id:uid(),name,unit:unit||'eur',amount});DB.settings.mig=2;persist()}}
 function persist(){return LS.set(DBK,DB)}
 let UNDO=null;
 /* Jede Änderung läuft hierüber: bei Speicherfehler wird zurückgesetzt */
 function change(fn,msg,undoable){
  const snap=clone(DB);
- try{fn(DB);if(!Array.isArray(DB.kasten))DB.kasten=[];for(const x of DB.fines)if(!x.paid||x.via!=='kasten'){x.via=null;x.kid=null}DB.kasten=DB.kasten.filter(k=>DB.fines.some(x=>x.kid===k.id))}catch(e){DB=snap;toast('Fehler: '+(e.message||e));return false}
+ try{fn(DB);if(!Array.isArray(DB.kasten))DB.kasten=[];if(!Array.isArray(DB.kfines))DB.kfines=[];for(const x of DB.fines)if(!x.paid||x.via!=='kasten'){x.via=null;x.kid=null}DB.kasten=DB.kasten.filter(k=>DB.fines.some(x=>x.kid===k.id))}catch(e){DB=snap;toast('Fehler: '+(e.message||e));return false}
  if(!persist()){DB=snap;toast('Speichern fehlgeschlagen – Gerätespeicher voll?');return false}
  UNDO=undoable===false?null:{db:snap};
  render();refreshSheet();
@@ -273,6 +290,9 @@ function totals(){
  return {paid,kas,kasN:DB.kasten.length,open,exp,start:DB.settings.start,balance:DB.settings.start+paid-exp,openN:DB.fines.filter(f=>!f.paid).length};
 }
 function pStats(pid){const fs=DB.fines.filter(f=>f.pid===pid);return {n:fs.length,open:sum(fs.filter(f=>!f.paid),f=>f.amount),openN:fs.filter(f=>!f.paid).length,paid:sum(fs.filter(f=>f.paid),f=>f.amount),kasN:DB.kasten.filter(k=>k.pid===pid).length,total:sum(fs,f=>f.amount)}}
+/* Kasten-Strafen (z. B. 30 Tore): zählen in Kästen, nicht in Euro */
+const kWord=n=>n===1?'Kasten':'Kästen';
+function kStats(pid){const k=DB.kfines.filter(x=>!pid||x.pid===pid);return {open:sum(k.filter(x=>!x.done),x=>x.count),done:sum(k.filter(x=>x.done),x=>x.count),n:k.length}}
 /* Kasten: begleicht die ältesten offenen Strafen bis zum Kastenwert; eine zu große Strafe wird exakt aufgeteilt */
 function kastenPlan(pid,value){const open=DB.fines.filter(f=>f.pid===pid&&!f.paid).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.created-b.created);const total=sum(open,f=>f.amount);return {covered:Math.min(value,total),rest:Math.max(0,total-value),total}}
 function applyKasten(db,pid,value){
@@ -312,7 +332,7 @@ function closeSheet(){
  const w=$('#sheetWrap');if(w.hidden)return;SH=null;w.classList.remove('open');
  clearTimeout(shT);shT=setTimeout(()=>{w.hidden=true;$('#sheet').innerHTML=''},RM.matches?0:300);
 }
-function refreshSheet(){if(!SH)return;if(SH.t==='player'){if(player(SH.id))playerSheet(SH.id);else closeSheet()}else if(SH.t==='pay')paySheet();else if(SH.t==='book')bookSheet();else if(SH.t==='exp')expListSheet();else if(SH.t==='cat')catSheet();else if(SH.t==='arch')archSheet();else if(SH.t==='kasten'){const k=DB.kasten.find(x=>x.id===SH.id);if(!k)closeSheet()}}
+function refreshSheet(){if(!SH)return;if(SH.t==='player'){if(player(SH.id))playerSheet(SH.id);else closeSheet()}else if(SH.t==='pay')paySheet();else if(SH.t==='book')bookSheet();else if(SH.t==='exp')expListSheet();else if(SH.t==='cat')catSheet();else if(SH.t==='arch')archSheet();else if(SH.t==='kopen')kOpenSheet();else if(SH.t==='kasten'){const k=DB.kasten.find(x=>x.id===SH.id);if(!k)closeSheet()}}
 
 /* ---------- Ansichten ---------- */
 const TABS=[['start','Start',IC.home],['spieler','Spieler',IC.users],['statistik','Statistik',IC.chart],['mehr','Mehr',IC.more]];
@@ -351,18 +371,18 @@ function vStart(){
  const T=totals(),team=DB.settings.team||'Mannschaftskasse';
  let h=head(team,'Stand '+fmtD(todayKey()),'<button class="ib" data-a="share" aria-label="Kassenstand teilen">'+IC.share+'</button>');
  h+='<section class="card hero'+(T.balance<0?' neg':'')+'"><div class="lb">Kassenstand</div><div class="big" id="bal">'+money(T.balance)+'</div><div class="sub">Geld, das wirklich in der Kasse ist</div>'+
-  '<div class="kpis"><button class="kpi open" data-a="pay-open" aria-label="Offene Strafen ansehen"><b id="openAmt">'+money(T.open)+'</b><span>offen · '+T.openN+(T.openN===1?' Strafe':' Strafen')+'</span></button><div class="kpi"><b>'+money(T.balance+T.open)+'</b><span>wenn alle bezahlt haben</span></div></div></section>';
+  '<div class="kpis"><button class="kpi open" data-a="pay-open" aria-label="Offene Strafen ansehen"><b id="openAmt">'+money(T.open)+'</b><span>offen · '+T.openN+(T.openN===1?' Strafe':' Strafen')+'</span></button><div class="kpi"><b>'+money(T.balance+T.open)+'</b><span>wenn alle bezahlt haben</span></div></div>'+(kStats().open?'<button class="kpill" data-a="kopen">🍺 '+kStats().open+' '+kWord(kStats().open)+' offen</button>':'')+'</section>';
  h+='<div class="big2"><button class="bigbtn fine" data-a="fine-new"><i>⚠️</i>Strafe</button><button class="bigbtn paybtn" data-a="pay-open"><i>💶</i>Zahlung</button></div><button class="btn full" data-a="exp-new" style="margin-bottom:12px">🧾 Ausgabe eintragen</button>';
  {const now=new Date(),mk=now.getFullYear()+'-'+pad2(now.getMonth()+1);
   const inc=sum(DB.fines.filter(f=>f.paid&&f.via!=='kasten'&&(f.paidDate||f.date).slice(0,7)===mk),f=>f.amount),out=sum(DB.expenses.filter(x=>x.date.slice(0,7)===mk),x=>x.amount);
-  const nf=DB.fines.filter(f=>f.date.slice(0,7)===mk).length,nk=DB.kasten.filter(k=>k.date.slice(0,7)===mk).length;
+  const nf=DB.fines.filter(f=>f.date.slice(0,7)===mk).length,nk=DB.kasten.filter(k=>k.date.slice(0,7)===mk).length+sum(DB.kfines.filter(x=>x.done&&(x.doneDate||x.date).slice(0,7)===mk),x=>x.count);
   h+='<div class="card"><div class="sechead"><h2>'+MON[now.getMonth()]+'</h2><span class="sub">'+(nk?'🍺 '+nk+(nk===1?' Kasten':' Kästen'):'diesen Monat')+'</span></div><div class="month"><div><b style="color:var(--ok)">'+(inc?'+':'')+money(inc)+'</b><span>eingenommen</span></div><div><b style="color:var(--bad)">'+(out?'−':'')+money(out)+'</b><span>ausgegeben</span></div><div><b>'+nf+'</b><span>'+(nf===1?'neue Strafe':'neue Strafen')+'</span></div></div></div>'}
  if(!DB.players.length){
   h+='<div class="card"><h2>Los geht’s</h2><p class="sub" style="margin:0 0 12px">Lege zuerst deine Spieler an. Den Strafenkatalog habe ich schon vorbereitet, du kannst ihn unter „Mehr“ anpassen.</p><button class="btn pri full" data-a="player-add">Spieler hinzufügen</button></div>';
  }
- const debt=DB.players.map(p=>({p,s:pStats(p.id)})).filter(x=>x.s.open>0).sort((a,b)=>b.s.open-a.s.open);
+ const debt=DB.players.map(p=>({p,s:pStats(p.id),k:kStats(p.id).open})).filter(x=>x.s.open>0||x.k>0).sort((a,b)=>b.s.open-a.s.open||b.k-a.k);
  h+='<div class="card"><div class="sechead"><h2>Offene Beträge</h2>'+(debt.length>5?'<button class="lnk" data-a="pay-open">Alle '+debt.length+'</button>':'')+'</div><div class="list">'+
-  (debt.length?debt.slice(0,5).map(x=>'<button class="li" data-a="player-open" data-id="'+esc(x.p.id)+'">'+av(x.p)+'<div class="grow"><div class="nm">'+esc(x.p.name)+'</div><div class="sub">'+x.s.openN+(x.s.openN===1?' Strafe offen':' Strafen offen')+'</div></div><span class="amt open">'+money(x.s.open)+'</span></button>').join(''):'<div class="empty">Niemand hat offene Strafen. 👏</div>')+'</div></div>';
+  (debt.length?debt.slice(0,5).map(x=>'<button class="li" data-a="player-open" data-id="'+esc(x.p.id)+'">'+av(x.p)+'<div class="grow"><div class="nm">'+esc(x.p.name)+'</div><div class="sub">'+(x.s.openN?x.s.openN+(x.s.openN===1?' Strafe offen':' Strafen offen'):'nur Kasten offen')+'</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px">'+(x.s.open?'<span class="amt open">'+money(x.s.open)+'</span>':'')+(x.k?'<span class="ktag">🍺 '+x.k+'</span>':'')+'</div></button>').join(''):'<div class="empty">Niemand hat offene Strafen. 👏</div>')+'</div></div>';
  const mv=movements().slice(0,6);
  h+='<div class="card"><div class="sechead"><h2>Letzte Buchungen</h2><button class="lnk" data-a="book-open">Kassenbuch</button></div><div class="list">'+(mv.length?mv.map(mvRow).join(''):'<div class="empty">Noch keine Buchungen.</div>')+'</div></div>';
  if(DB.fines.length+DB.expenses.length>0&&Date.now()-(DB.settings.lastBackup||0)>14*864e5)h+='<div class="card" style="background:#2a2414"><div class="row"><div class="grow"><b>Backup empfohlen</b><div class="sub">Die Daten liegen nur auf diesem iPhone. Sichere sie ab und zu.</div></div><button class="btn sm" data-a="export">Sichern</button></div></div>';
@@ -385,7 +405,7 @@ function vPlayers(){
  let h=head('Spieler',ps.length+(ps.length===1?' Spieler':' Spieler')+' im Kader','<button class="ib" data-a="player-add" aria-label="Spieler hinzufügen" style="font-size:22px;font-weight:700">+</button>');
  if(!ps.length)return h+'<div class="card"><div class="empty">Noch keine Spieler.<br>Tippe auf <b>+</b>, du kannst auch mehrere Namen auf einmal eintragen.</div><button class="btn pri full" data-a="player-add">Spieler hinzufügen</button></div>';
  h+='<div class="chips" style="margin-bottom:12px" role="group" aria-label="Sortierung"><button class="chip '+(PSORT==='open'?'on':'')+'" data-a="psort" data-v="open">Nach offenem Betrag</button><button class="chip '+(PSORT==='name'?'on':'')+'" data-a="psort" data-v="name">Nach Name</button></div>';
- h+='<div class="card"><div class="list">'+ps.map(({p,s})=>'<button class="li" data-a="player-open" data-id="'+esc(p.id)+'">'+av(p)+'<div class="grow"><div class="nm">'+esc(p.name)+'</div><div class="sub">'+s.n+(s.n===1?' Strafe':' Strafen')+' · gesamt '+money(s.total)+'</div></div>'+(s.open>0?'<span class="amt open">'+money(s.open)+'</span>':'<span class="tag ok">'+(s.n?'alles bezahlt':'keine Strafen')+'</span>')+'</button>').join('')+'</div></div>';
+ h+='<div class="card"><div class="list">'+ps.map(({p,s})=>'<button class="li" data-a="player-open" data-id="'+esc(p.id)+'">'+av(p)+'<div class="grow"><div class="nm">'+esc(p.name)+'</div><div class="sub">'+s.n+(s.n===1?' Strafe':' Strafen')+' · gesamt '+money(s.total)+'</div></div>'+(()=>{const k=kStats(p.id);return '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">'+(s.open>0?'<span class="amt open">'+money(s.open)+'</span>':'')+(k.open?'<span class="ktag">🍺 '+k.open+'</span>':'')+(!s.open&&!k.open?'<span class="tag ok">'+(s.n||k.n?'alles erledigt':'keine Strafen')+'</span>':'')+'</div>'})()+'</button>').join('')+'</div></div>';
  const arc=DB.players.filter(p=>p.archived).length;
  if(arc)h+='<button class="btn full" data-a="arch-open">Ausgeschiedene Spieler ('+arc+')</button>';
  return h;
@@ -398,7 +418,7 @@ function vStats(){
  let h=head('Statistik',SPER==='season'?'Saison '+String(+seasonStart(now).slice(0,4)).slice(2)+'/'+String(+seasonStart(now).slice(0,4)+1).slice(2):SPER==='month'?MON[now.getMonth()]+' '+now.getFullYear():'Seit Beginn');
  h+='<div class="chips" style="margin-bottom:12px" role="group" aria-label="Zeitraum">'+[['month','Dieser Monat'],['season','Diese Saison'],['all','Gesamt']].map(([k,l])=>'<button class="chip '+(SPER===k?'on':'')+'" data-a="sper" data-v="'+k+'">'+l+'</button>').join('')+'</div>';
  const tot=sum(fs,f=>f.amount),pd=sum(fs.filter(f=>f.paid),f=>f.amount);
- h+='<div class="card"><div class="g3"><div><b class="num" style="font-size:20px;display:block">'+fs.length+'</b><span class="sub">Strafen</span></div><div><b class="num" style="font-size:20px;display:block;overflow-wrap:anywhere">'+money(tot)+'</b><span class="sub">Summe</span></div><div><b class="num" style="font-size:20px;display:block">'+(tot?Math.round(pd/tot*100)+' %':'–')+'</b><span class="sub">bezahlt</span></div></div>'+(DB.kasten.some(k=>k.date>=from)?'<p class="sub mt" style="margin-bottom:0">🍺 Kästen im Zeitraum: <b style="color:var(--ink)">'+DB.kasten.filter(k=>k.date>=from).length+'</b></p>':'')+(ex.length?'<p class="sub mt" style="margin-bottom:0">Ausgaben im Zeitraum: <b style="color:var(--ink)">'+money(sum(ex,x=>x.amount))+'</b> ('+ex.length+')</p>':'')+'</div>';
+ h+='<div class="card"><div class="g3"><div><b class="num" style="font-size:20px;display:block">'+fs.length+'</b><span class="sub">Strafen</span></div><div><b class="num" style="font-size:20px;display:block;overflow-wrap:anywhere">'+money(tot)+'</b><span class="sub">Summe</span></div><div><b class="num" style="font-size:20px;display:block">'+(tot?Math.round(pd/tot*100)+' %':'–')+'</b><span class="sub">bezahlt</span></div></div>'+(()=>{const kf=DB.kfines.filter(x=>x.date>=from);if(!kf.length)return '';const t=sum(kf,x=>x.count),o=sum(kf.filter(x=>!x.done),x=>x.count);return '<p class="sub mt" style="margin-bottom:0">🍺 Kasten-Strafen im Zeitraum: <b style="color:var(--ink)">'+t+' '+kWord(t)+'</b>'+(o?' ('+o+' offen)':' (alle gebracht)')+'</p>'})()+(DB.kasten.some(k=>k.date>=from)?'<p class="sub mt" style="margin-bottom:0">🍺 Kästen im Zeitraum: <b style="color:var(--ink)">'+DB.kasten.filter(k=>k.date>=from).length+'</b></p>':'')+(ex.length?'<p class="sub mt" style="margin-bottom:0">Ausgaben im Zeitraum: <b style="color:var(--ink)">'+money(sum(ex,x=>x.amount))+'</b> ('+ex.length+')</p>':'')+'</div>';
  // Rangliste
  const byP=new Map();for(const f of fs){const o=byP.get(f.pid)||{n:0,a:0};o.n++;o.a+=f.amount;byP.set(f.pid,o)}
  const rk=[...byP].sort((a,b)=>b[1].a-a[1].a||b[1].n-a[1].n);const mx=rk.length?rk[0][1].a:1;
@@ -448,41 +468,55 @@ function playerSheet(id){
  let h='<div class="row" style="margin-bottom:14px">'+av(p)+'<div class="grow"><h2 style="margin:0;overflow-wrap:anywhere">'+esc(p.name)+'</h2>'+(p.archived?'<span class="tag arc">ausgeschieden</span>':'<div class="sub">'+s.n+(s.n===1?' Strafe':' Strafen')+' insgesamt</div>')+'</div><button class="ib" data-a="player-menu" data-id="'+esc(id)+'" aria-label="Optionen für '+esc(p.name)+'">'+IC.dots+'</button></div>';
  h+='<div class="g3" style="text-align:center;margin-bottom:12px"><div class="kpi open"><b>'+money(s.open)+'</b><span>offen</span></div><div class="kpi"><b style="color:var(--ok)">'+money(s.paid)+'</b><span>bezahlt</span></div><div class="kpi"><b>'+money(s.total)+'</b><span>gesamt</span></div></div>';
  h+='<div class="g2" style="margin-bottom:12px">'+(p.archived?'':'<button class="btn pri" data-a="fine-new" data-pid="'+esc(id)+'">+ Strafe</button>')+(s.open>0?'<button class="btn ok" data-a="pay-all" data-id="'+esc(id)+'">Alles bar bezahlt</button>':'')+'</div>'+(s.open>0?'<button class="btn beer full" data-a="pay-kasten" data-id="'+esc(id)+'" style="margin:-2px 0 12px">🍺 Mit Kasten zahlen · '+money(DB.settings.kasten)+'</button>':'')+(s.kasN?'<p class="sub" style="margin:-4px 2px 10px">🍺 Schon '+s.kasN+(s.kasN===1?' Kasten':' Kästen')+' gebracht</p>':'');
- h+='<div>'+(fs.length?fs.map(fineRow).join(''):'<div class="empty">Noch keine Strafen.</div>')+'</div>';
+ const kf=DB.kfines.filter(x=>x.pid===id).sort((a,b)=>(a.done-b.done)||(a.date<b.date?1:a.date>b.date?-1:b.created-a.created));
+ h+='<div>'+(fs.length?fs.map(fineRow).join(''):(kf.length?'':'<div class="empty">Noch keine Strafen.</div>'))+'</div>';
+ if(kf.length){const ko=sum(kf.filter(x=>!x.done),x=>x.count);h+='<div class="ksec"><h3>🍺 Kasten-Strafen'+(ko?' · '+ko+' offen':'')+'</h3>'+kf.map(kRow).join('')+'</div>'}
  h+='<button class="btn full mt" data-a="sheet-close">Schließen</button>';
  openSheet(h,{t:'player',id});
 }
+const kRow=x=>'<div class="fr'+(x.done?' paid':'')+'"><button class="pay'+(x.done?' on kas':'')+'" data-a="k-toggle" data-id="'+esc(x.id)+'" role="checkbox" aria-checked="'+x.done+'" aria-label="'+esc(x.name)+' '+(x.done?'als offen markieren':'als gebracht markieren')+'">'+IC.check+'</button><button class="grow" style="text-align:left;min-width:0" data-a="k-edit" data-id="'+esc(x.id)+'"><div class="nm">'+esc(x.name)+'</div><div class="sub">'+fmtD(x.date)+(x.done?' · gebracht '+fmtS(x.doneDate||x.date):' · offen')+(x.note?' · '+esc(x.note):'')+'</div></button><span class="amt" style="color:var(--gold)">🍺 '+x.count+'</span></div>';
 const fineRow=f=>'<div class="fr'+(f.paid?' paid':'')+'"><button class="pay'+(f.paid?(f.via==='kasten'?' on kas':' on'):'')+'" data-a="toggle-paid" data-id="'+esc(f.id)+'" role="checkbox" aria-checked="'+f.paid+'" aria-label="'+esc(f.name)+' '+(f.paid?'als offen markieren':'als bezahlt markieren')+'">'+IC.check+'</button><button class="grow" style="text-align:left;min-width:0" data-a="fine-edit" data-id="'+esc(f.id)+'"><div class="nm">'+esc(f.name)+'</div><div class="sub">'+fmtD(f.date)+(f.paid?(f.via==='kasten'?' · mit 🍺 Kasten beglichen ':' · bezahlt ')+fmtS(f.paidDate||f.date):' · offen')+(f.note?' · '+esc(f.note):'')+'</div></button><span class="amt '+(f.paid?'okc':'open')+'">'+money(f.amount)+'</span></div>';
 
 /* ---------- Strafe eintragen ---------- */
 let FS=null;
 function fineNew(pid){
  if(!activePlayers().length){toast('Lege zuerst Spieler an');playerAddSheet();return}
- FS={pids:new Set(pid?[pid]:[]),cid:null,name:'',amount:'',date:todayKey(),note:'',paid:false,custom:false};drawFine();
+ FS={pids:new Set(pid?[pid]:[]),cid:null,name:'',amount:'',date:todayKey(),note:'',paid:false,custom:false,unit:'eur',count:'1',saveCat:true};drawFine();
 }
-function fsSync(){if(!FS)return;const g=s=>{const e=$(s);return e?e.value:null};const a=g('#fsAmount'),n=g('#fsName'),d=g('#fsDate'),no=g('#fsNote'),pa=$('#fsPaid');if(a!=null)FS.amount=a;if(n!=null)FS.name=n;if(d!=null)FS.date=d;if(no!=null)FS.note=no;if(pa)FS.paid=pa.checked}
+function fsSync(){if(!FS)return;const g=s=>{const e=$(s);return e?e.value:null};const a=g('#fsAmount'),n=g('#fsName'),d=g('#fsDate'),no=g('#fsNote'),pa=$('#fsPaid');if(a!=null)FS.amount=a;if(n!=null)FS.name=n;if(d!=null)FS.date=d;if(no!=null)FS.note=no;if(pa)FS.paid=pa.checked;const ct=g('#fsCount');if(ct!=null)FS.count=ct;const sc=$('#fsSaveCat');if(sc)FS.saveCat=sc.checked}
 function drawFine(){
  const ps=activePlayers(),c=parseMoney(FS.amount),n=FS.pids.size;
  let h='<h2>Strafe eintragen</h2>';
  h+='<div class="sechead" style="margin-bottom:8px"><span class="lbl" style="margin:0">Wer? '+(n?'<b style="color:var(--ink)">'+n+' gewählt</b>':'')+'</span>'+(ps.length>1?'<button class="lnk" data-a="fs-all">'+(n===ps.length?'Keinen':'Alle')+'</button>':'')+'</div>';
  h+='<div class="chips" style="margin-bottom:16px">'+ps.map(p=>'<button class="chip'+(FS.pids.has(p.id)?' on':'')+'" data-a="fs-p" data-id="'+esc(p.id)+'" aria-pressed="'+FS.pids.has(p.id)+'">'+esc(p.name)+'</button>').join('')+'</div>';
- h+='<span class="lbl">Wofür?</span><div class="cats" style="margin-bottom:14px">'+DB.catalog.map(k=>'<button class="cat'+(FS.cid===k.id?' on':'')+'" data-a="fs-c" data-id="'+esc(k.id)+'" aria-pressed="'+(FS.cid===k.id)+'"><b>'+esc(k.name)+'</b><span>'+money(k.amount)+'</span></button>').join('')+'<button class="cat'+(FS.custom?' on':'')+'" data-a="fs-c" data-id="" aria-pressed="'+FS.custom+'"><b>Andere Strafe …</b><span style="color:var(--mute)">frei eingeben</span></button></div>';
- if(FS.custom)h+='<label class="f"><span>Bezeichnung</span><input id="fsName" maxlength="60" placeholder="z. B. Ball über die Halle geschossen" value="'+esc(FS.name)+'"></label>';
- h+='<div class="g2"><label class="f"><span>Betrag pro Person (€)</span><input id="fsAmount" inputmode="decimal" placeholder="5,00" value="'+esc(FS.amount)+'"></label><label class="f"><span>Datum</span><input id="fsDate" type="date" max="'+todayKey()+'" value="'+esc(FS.date)+'"></label></div>';
+ h+='<span class="lbl">Wofür?</span><div class="cats" style="margin-bottom:14px">'+DB.catalog.map(k=>'<button class="cat'+(k.unit==='kasten'?' k':'')+(FS.cid===k.id?' on':'')+'" data-a="fs-c" data-id="'+esc(k.id)+'" aria-pressed="'+(FS.cid===k.id)+'"><b>'+esc(k.name)+'</b><span>'+catVal(k)+'</span></button>').join('')+'<button class="cat'+(FS.custom?' on':'')+'" data-a="fs-c" data-id="" aria-pressed="'+FS.custom+'"><b>+ Neue Strafe …</b><span style="color:var(--mute)">selbst eingeben</span></button></div>';
+ if(FS.custom)h+='<div class="seg2" role="group" aria-label="Art der Strafe"><button class="'+(FS.unit==='eur'?'on':'')+'" data-a="fs-unit" data-v="eur" aria-pressed="'+(FS.unit==='eur')+'">💶 Geldstrafe</button><button class="'+(FS.unit==='kasten'?'on':'')+'" data-a="fs-unit" data-v="kasten" aria-pressed="'+(FS.unit==='kasten')+'">🍺 Kasten</button></div><label class="f"><span>Bezeichnung</span><input id="fsName" maxlength="60" placeholder="'+(FS.unit==='kasten'?'z. B. Erstes Saisontor':'z. B. Ball über die Halle geschossen')+'" value="'+esc(FS.name)+'"></label>';
+ const isK=fsUnit()==='kasten';
+ h+='<div class="g2">'+(isK?'<div class="f"><span class="lbl">Kästen pro Person</span><div class="cnt"><button data-a="fs-cnt" data-d="-1" aria-label="Ein Kasten weniger">−</button><input id="fsCount" inputmode="numeric" value="'+esc(FS.count)+'" aria-label="Anzahl Kästen"><button data-a="fs-cnt" data-d="1" aria-label="Ein Kasten mehr">+</button></div></div>':'<label class="f"><span>Betrag pro Person (€)</span><input id="fsAmount" inputmode="decimal" placeholder="5,00" value="'+esc(FS.amount)+'"></label>')+'<label class="f"><span>Datum</span><input id="fsDate" type="date" max="'+todayKey()+'" value="'+esc(FS.date)+'"></label></div>';
  h+='<label class="f"><span>Notiz (optional)</span><input id="fsNote" maxlength="200" placeholder="z. B. 15 Min zu spät" value="'+esc(FS.note)+'"></label>';
- h+='<label class="chk" style="margin-bottom:14px"><input type="checkbox" id="fsPaid"'+(FS.paid?' checked':'')+'>Sofort bar bezahlt</label>';
+ h+='<label class="chk" style="margin-bottom:'+(FS.custom?'8':'14')+'px"><input type="checkbox" id="fsPaid"'+(FS.paid?' checked':'')+'>'+(isK?'Kasten schon gebracht':'Sofort bar bezahlt')+'</label>';
+ if(FS.custom)h+='<label class="chk" style="margin-bottom:14px"><input type="checkbox" id="fsSaveCat"'+(FS.saveCat?' checked':'')+'>Im Strafenkatalog speichern, damit ich sie wieder antippen kann</label>';
  h+='<button class="btn pri full" data-a="fs-save" id="fsBtn">'+fineBtnLabel()+'</button><button class="btn full mt" data-a="sheet-close">Abbrechen</button>';
  openSheet(h,{t:'fine'});
 }
-function fineBtnLabel(){const n=FS.pids.size,c=parseMoney(FS.amount);return n>1?n+' Strafen eintragen'+(c?' · '+money(c*n):''):'Strafe eintragen'+(c?' · '+money(c):'')}
+function fsUnit(){if(FS.custom)return FS.unit;const c=FS.cid&&DB.catalog.find(x=>x.id===FS.cid);return c?c.unit:'eur'}
+const catVal=k=>k.unit==='kasten'?'🍺 '+k.amount+' '+kWord(k.amount):money(k.amount);
+function fineBtnLabel(){const n=FS.pids.size,c=parseMoney(FS.amount);if(fsUnit()==='kasten'){const k=kcount(FS.count);return (n>1?n+' Kasten-Strafen eintragen':'Kasten-Strafe eintragen')+(k?' · 🍺 '+k*Math.max(1,n):'')}return n>1?n+' Strafen eintragen'+(c?' · '+money(c*n):''):'Strafe eintragen'+(c?' · '+money(c):'')}
 
 /* ---------- Zahlungen ---------- */
 function paySheet(){
  const debt=DB.players.map(p=>({p,s:pStats(p.id)})).filter(x=>x.s.open>0).sort((a,b)=>b.s.open-a.s.open);
  let h='<h2>Zahlung eintragen</h2><p class="sub" style="margin:-4px 0 12px">Tippe auf einen Namen, um einzelne Strafen abzuhaken. „Bar“ begleicht alles, „🍺“ verbucht einen Kasten im Wert von '+money(DB.settings.kasten)+'.</p>';
- h+=debt.length?'<div class="list">'+debt.map(x=>'<div class="li">'+av(x.p)+'<button class="grow" style="text-align:left;min-width:0" data-a="player-open" data-id="'+esc(x.p.id)+'"><div class="nm">'+esc(x.p.name)+'</div><div class="sub">'+x.s.openN+' offen · <span class="amt open">'+money(x.s.open)+'</span></div></button><div class="row" style="gap:6px;flex:none"><button class="btn ok sm" data-a="pay-all" data-id="'+esc(x.p.id)+'" aria-label="'+esc(x.p.name)+' hat alles bar bezahlt">Bar</button><button class="btn beer sm" data-a="pay-kasten" data-id="'+esc(x.p.id)+'" aria-label="'+esc(x.p.name)+' zahlt mit Kasten">🍺</button></div></div>').join('')+'</div>':'<div class="empty">Keine offenen Strafen. 👏</div>';
+ h+=debt.length?'<div class="list">'+debt.map(x=>'<div class="li">'+av(x.p)+'<button class="grow" style="text-align:left;min-width:0" data-a="player-open" data-id="'+esc(x.p.id)+'"><div class="nm">'+esc(x.p.name)+'</div><div class="sub">'+x.s.openN+' offen · <span class="amt open">'+money(x.s.open)+'</span></div></button><div class="row" style="gap:6px;flex:none"><button class="btn ok sm" data-a="pay-all" data-id="'+esc(x.p.id)+'" aria-label="'+esc(x.p.name)+' hat alles bar bezahlt">Bar</button><button class="btn beer sm" data-a="pay-kasten" data-id="'+esc(x.p.id)+'" aria-label="'+esc(x.p.name)+' zahlt mit Kasten">🍺</button></div></div>').join('')+'</div>':'<div class="empty">Keine offenen Geldstrafen. 👏</div>';
+ if(kStats().open)h+='<button class="kpill" data-a="kopen">🍺 '+kStats().open+' '+kWord(kStats().open)+' offen – als gebracht abhaken</button>';
  h+='<button class="btn full mt" data-a="sheet-close">Schließen</button>';
  openSheet(h,{t:'pay'});
+}
+function kOpenSheet(){
+ const ks=DB.kfines.filter(x=>!x.done).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.created-b.created);
+ let h='<h2>🍺 Offene Kästen</h2><p class="sub" style="margin:-4px 0 10px">Kasten-Strafen wie „30 Tore geworfen“. Sie zählen nicht zum Geld in der Kasse.</p>';
+ h+=ks.length?'<div class="list">'+ks.map(x=>{const p=player(x.pid);return '<div class="li">'+(p?av(p):'')+'<button class="grow" style="text-align:left;min-width:0" data-a="player-open" data-id="'+esc(x.pid)+'"><div class="nm">'+esc(p?p.name:'?')+'</div><div class="sub">'+esc(x.name)+' · '+fmtS(x.date)+'</div></button><span class="ktag">🍺 '+x.count+'</span><button class="btn beer sm" data-a="k-toggle" data-id="'+esc(x.id)+'">Gebracht</button></div>'}).join('')+'</div>':'<div class="empty">Alle Kästen sind gebracht. 🍻</div>';
+ openSheet(h+'<button class="btn full mt" data-a="sheet-close">Schließen</button>',{t:'kopen'});
 }
 
 /* ---------- Ausgaben ---------- */
@@ -513,13 +547,16 @@ function bookSheet(){
 
 /* ---------- Katalog ---------- */
 function catSheet(){
- let h='<div class="sechead"><h2>Strafenkatalog</h2><button class="btn sm pri" data-a="cat-new">+ Strafe</button></div><p class="sub" style="margin:0 0 8px">Änderungen gelten für neue Einträge. Schon eingetragene Strafen behalten ihren Betrag.</p><div class="list">'+
-  (DB.catalog.length?DB.catalog.map(c=>'<button class="li" data-a="cat-edit" data-id="'+esc(c.id)+'"><div class="grow"><div class="nm">'+esc(c.name)+'</div></div><span class="amt" style="color:var(--gold)">'+money(c.amount)+'</span></button>').join(''):'<div class="empty">Der Katalog ist leer.</div>')+'</div><button class="btn full mt" data-a="sheet-close">Schließen</button>';
+ let h='<div class="sechead"><h2>Strafenkatalog</h2><button class="btn sm pri" data-a="cat-new">+ Strafe</button></div><p class="sub" style="margin:0 0 8px">Tippe auf „+ Strafe“, um eigene Strafen anzulegen – als Geldstrafe oder als 🍺 Kasten. Änderungen gelten für neue Einträge.</p><div class="list">'+
+  (DB.catalog.length?DB.catalog.map(c=>'<button class="li" data-a="cat-edit" data-id="'+esc(c.id)+'"><div class="grow"><div class="nm">'+esc(c.name)+'</div>'+(c.unit==='kasten'?'<div class="sub">Kasten-Strafe</div>':'')+'</div><span class="amt" style="color:var(--gold)">'+catVal(c)+'</span></button>').join(''):'<div class="empty">Der Katalog ist leer.</div>')+'</div><button class="btn full mt" data-a="sheet-close">Schließen</button>';
  openSheet(h,{t:'cat'});
 }
-function catEdit(id){
+let CEU=null;
+function catEdit(id,keep){
  const c=id?DB.catalog.find(x=>x.id===id):null;if(id&&!c)return;
- openSheet('<h2>'+(c?'Strafe bearbeiten':'Neue Strafe')+'</h2><label class="f"><span>Bezeichnung</span><input id="caName" maxlength="60" value="'+esc(c?c.name:'')+'" placeholder="z. B. Zu spät zum Training"></label><label class="f"><span>Betrag (€)</span><input id="caAmount" inputmode="decimal" value="'+esc(c?moneyIn(c.amount):'')+'" placeholder="5,00"></label><button class="btn pri full" data-a="cat-save" data-id="'+esc(id||'')+'">Speichern</button>'+(c?'<button class="btn danger full mt" data-a="cat-del" data-id="'+esc(id)+'">Aus dem Katalog löschen</button>':'')+'<button class="btn full mt" data-a="cat-open">Zurück</button>',{t:'catEdit'});
+ if(!keep)CEU={unit:c?c.unit:'eur',name:c?c.name:'',val:c?(c.unit==='kasten'?String(c.amount):moneyIn(c.amount)):''};
+ const k=CEU.unit==='kasten';
+ openSheet('<h2>'+(c?'Strafe bearbeiten':'Neue Strafe')+'</h2><div class="seg2" role="group" aria-label="Art der Strafe"><button class="'+(!k?'on':'')+'" data-a="ca-unit" data-v="eur" data-id="'+esc(id||'')+'" aria-pressed="'+!k+'">💶 Geldstrafe</button><button class="'+(k?'on':'')+'" data-a="ca-unit" data-v="kasten" data-id="'+esc(id||'')+'" aria-pressed="'+k+'">🍺 Kasten</button></div><label class="f"><span>Bezeichnung</span><input id="caName" maxlength="60" value="'+esc(CEU.name)+'" placeholder="'+(k?'z. B. 30 Tore geworfen':'z. B. Zu spät zum Training')+'"></label><label class="f"><span>'+(k?'Anzahl Kästen':'Betrag (€)')+'</span><input id="caAmount" inputmode="'+(k?'numeric':'decimal')+'" value="'+esc(CEU.val)+'" placeholder="'+(k?'1':'5,00')+'"></label><button class="btn pri full" data-a="cat-save" data-id="'+esc(id||'')+'">Speichern</button>'+(c?'<button class="btn danger full mt" data-a="cat-del" data-id="'+esc(id)+'">Aus dem Katalog löschen</button>':'')+'<button class="btn full mt" data-a="cat-open">Zurück</button>',{t:'catEdit'});
 }
 function archSheet(){
  const ps=DB.players.filter(p=>p.archived).sort((a,b)=>a.name.localeCompare(b.name,'de'));
@@ -532,7 +569,9 @@ function shareText(){
  const debt=DB.players.map(p=>({p,s:pStats(p.id)})).filter(x=>x.s.open>0).sort((a,b)=>b.s.open-a.s.open);
  let t='💰 '+team+' – Stand '+fmtD(todayKey())+'\n\nKassenstand: '+money(T.balance)+'\nNoch offen: '+money(T.open)+'\n'+(T.kasN?'🍺 Kästen gebracht: '+T.kasN+'\n':'');
  if(debt.length)t+='\nOffene Strafen:\n'+debt.map(x=>'• '+x.p.name+': '+money(x.s.open)).join('\n')+'\n';
- else t+='\nAlle Strafen sind bezahlt. 👏\n';
+ else t+='\nAlle Geldstrafen sind bezahlt. 👏\n';
+ const ko=DB.players.map(p=>({p,ks:DB.kfines.filter(x=>x.pid===p.id&&!x.done)})).filter(x=>x.ks.length);
+ if(ko.length)t+='\n🍺 Offene Kästen:\n'+ko.map(x=>'• '+x.p.name+': '+x.ks.map(k=>k.count+'× '+k.name).join(', ')).join('\n')+'\n';
  return t;
 }
 async function doShare(){
@@ -593,16 +632,18 @@ const A={
  'player-archive':b=>{const id=b.dataset.id;if(change(db=>{db.players.find(p=>p.id===id).archived=true},pname(id)+' ist ausgeschieden'))closeSheet()},
  'player-restore':b=>{const id=b.dataset.id;change(db=>{db.players.find(p=>p.id===id).archived=false},pname(id)+' ist wieder im Kader');if(SH&&SH.t==='pmenu')playerSheet(id)},
  'player-del':async b=>{
-  const id=b.dataset.id,p=player(id);if(!p)return;const s=pStats(id);
-  const msg=s.n?p.name+' und '+(s.n===1?'die eine Strafe':'alle '+s.n+' Strafen')+' löschen?\n\nDavon sind '+money(s.paid)+' schon bezahlt – der Kassenstand sinkt dann um diesen Betrag. Wenn der Spieler nur nicht mehr dabei ist, wähle lieber „Ausgeschieden“.':p.name+' löschen?';
+  const id=b.dataset.id,p=player(id);if(!p)return;const s=pStats(id),kn=DB.kfines.filter(x=>x.pid===id).length;
+  const msg=(s.n?p.name+' und '+(s.n===1?'die eine Strafe':'alle '+s.n+' Strafen')+' löschen?\n\nDavon sind '+money(s.paid)+' schon bezahlt – der Kassenstand sinkt dann um diesen Betrag. Wenn der Spieler nur nicht mehr dabei ist, wähle lieber „Ausgeschieden“.':p.name+' löschen?')+(kn?'\n\nAuch '+kn+(kn===1?' Kasten-Strafe wird':' Kasten-Strafen werden')+' gelöscht.':'');
   if(!await ask(msg,'Löschen',true))return;
-  if(change(db=>{db.players=db.players.filter(x=>x.id!==id);db.fines=db.fines.filter(f=>f.pid!==id)},p.name+' gelöscht'))closeSheet();
+  if(change(db=>{db.players=db.players.filter(x=>x.id!==id);db.fines=db.fines.filter(f=>f.pid!==id);db.kfines=db.kfines.filter(f=>f.pid!==id)},p.name+' gelöscht'))closeSheet();
  },
  /* Strafen */
  'fine-new':b=>fineNew(b.dataset.pid||null),
  'fs-p':b=>{fsSync();const id=b.dataset.id;FS.pids.has(id)?FS.pids.delete(id):FS.pids.add(id);drawFine()},
  'fs-all':()=>{fsSync();const ps=activePlayers();if(FS.pids.size===ps.length)FS.pids.clear();else ps.forEach(p=>FS.pids.add(p.id));drawFine()},
- 'fs-c':b=>{fsSync();const id=b.dataset.id;if(!id){if(!FS.custom){FS.name=''}FS.custom=true;FS.cid=null}else{const c=DB.catalog.find(x=>x.id===id);if(!c)return;FS.custom=false;FS.cid=id;FS.name=c.name;FS.amount=moneyIn(c.amount)}drawFine();if(FS.custom)setTimeout(()=>{const e=$('#fsName');e&&e.focus()},50)},
+ 'fs-c':b=>{fsSync();const id=b.dataset.id;if(!id){if(!FS.custom){FS.name=''}FS.custom=true;FS.cid=null}else{const c=DB.catalog.find(x=>x.id===id);if(!c)return;FS.custom=false;FS.cid=id;FS.name=c.name;if(c.unit==='kasten')FS.count=String(c.amount);else FS.amount=moneyIn(c.amount)}drawFine();if(FS.custom)setTimeout(()=>{const e=$('#fsName');e&&e.focus()},50)},
+ 'fs-unit':b=>{fsSync();FS.unit=b.dataset.v==='kasten'?'kasten':'eur';drawFine()},
+ 'fs-cnt':b=>{fsSync();const v=Math.max(1,Math.min(20,(kcount(FS.count)||1)+(+b.dataset.d)));FS.count=String(v);const i=$('#fsCount');if(i)i.value=FS.count;const bt=$('#fsBtn');if(bt)bt.textContent=fineBtnLabel()},
  'fs-save':()=>{
   fsSync();
   if(!FS.pids.size){toast('Bitte mindestens einen Spieler wählen');return}
@@ -610,16 +651,33 @@ const A={
   const name=(FS.custom?FS.name:c?c.name:'').trim();
   if(!FS.custom&&!c){toast('Bitte wählen, wofür die Strafe ist');return}
   if(!name){toast('Bitte eine Bezeichnung eingeben');return}
-  const amt=parseMoney(FS.amount);if(!amt){toast('Bitte einen gültigen Betrag eingeben, z. B. 5 oder 2,50');return}
   const date=isKey(FS.date)?FS.date:todayKey();if(date>todayKey()){toast('Das Datum darf nicht in der Zukunft liegen');return}
   const pids=[...FS.pids].filter(id=>player(id));const n=pids.length;
+  const addCat=FS.custom&&FS.saveCat&&!DB.catalog.some(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(fsUnit()==='kasten'){
+   const cnt=kcount(FS.count);if(!cnt){toast('Bitte 1 bis 20 Kästen eingeben');return}
+   const km=n===1?name+' für '+pname(pids[0])+' · 🍺 '+cnt+' '+kWord(cnt):n+' Kasten-Strafen eingetragen · 🍺 '+cnt*n;
+   if(change(db=>{for(const pid of pids)db.kfines.push({id:uid(),pid,cid:c?c.id:null,name,count:cnt,date,note:FS.note.trim().slice(0,200),done:FS.paid,doneDate:FS.paid?todayKey():null,created:Date.now()});if(addCat)db.catalog.push({id:uid(),name,unit:'kasten',amount:cnt})},km+(addCat?' · im Katalog gespeichert':''))){FS=null;closeSheet()}
+   return;
+  }
+  const amt=parseMoney(FS.amount);if(!amt){toast('Bitte einen gültigen Betrag eingeben, z. B. 5 oder 2,50');return}
   const msg=n===1?name+' für '+pname(pids[0])+' eingetragen · '+money(amt):n+' Strafen eingetragen · '+money(amt*n);
-  if(change(db=>{for(const pid of pids)db.fines.push({id:uid(),pid,cid:c?c.id:null,name,amount:amt,date,note:FS.note.trim().slice(0,200),paid:FS.paid,paidDate:FS.paid?todayKey():null,created:Date.now()})},msg)){
+  if(change(db=>{for(const pid of pids)db.fines.push({id:uid(),pid,cid:c?c.id:null,name,amount:amt,date,note:FS.note.trim().slice(0,200),paid:FS.paid,paidDate:FS.paid?todayKey():null,created:Date.now()});if(addCat)db.catalog.push({id:uid(),name,unit:'eur',amount:amt})},msg+(addCat?' · im Katalog gespeichert':''))){
    FS=null;closeSheet();
   }
  },
  'toggle-paid':b=>{const id=b.dataset.id,f=DB.fines.find(x=>x.id===id);if(!f)return;const on=!f.paid;
   if(change(db=>{const x=db.fines.find(y=>y.id===id);x.paid=on;x.paidDate=on?todayKey():null;x.via=null;x.kid=null},on?money(f.amount)+' als bezahlt verbucht':'Wieder als offen markiert'))anim(document.querySelector('#sheet [data-a=toggle-paid][data-id="'+id+'"]'),[{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.6},{transform:'scale(1)'}],{duration:300,easing:EASE_OUT})},
+ kopen:()=>kOpenSheet(),
+ 'k-toggle':b=>{const id=b.dataset.id,x=DB.kfines.find(y=>y.id===id);if(!x)return;const on=!x.done;
+  if(change(db=>{const y=db.kfines.find(z=>z.id===id);y.done=on;y.doneDate=on?todayKey():null},on?'🍺 '+x.count+' '+kWord(x.count)+' von '+pname(x.pid)+' gebracht – Prost!':'Wieder als offen markiert'))anim(document.querySelector('#sheet [data-a=k-toggle][data-id="'+id+'"]'),[{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.6},{transform:'scale(1)'}],{duration:300,easing:EASE_OUT})},
+ 'k-edit':b=>{const x=DB.kfines.find(y=>y.id===b.dataset.id);if(!x)return;
+  openSheet('<h2>Kasten-Strafe bearbeiten</h2><p class="sub" style="margin:-4px 0 12px">'+esc(pname(x.pid))+'</p><label class="f"><span>Bezeichnung</span><input id="keName" maxlength="60" value="'+esc(x.name)+'"></label><div class="g2"><label class="f"><span>Anzahl Kästen</span><input id="keCount" inputmode="numeric" value="'+x.count+'"></label><label class="f"><span>Datum</span><input id="keDate" type="date" max="'+todayKey()+'" value="'+esc(x.date)+'"></label></div><label class="f"><span>Notiz</span><input id="keNote" maxlength="200" value="'+esc(x.note)+'"></label><label class="chk" style="margin-bottom:14px"><input type="checkbox" id="keDone"'+(x.done?' checked':'')+'>Gebracht</label><button class="btn pri full" data-a="k-save" data-id="'+esc(x.id)+'">Speichern</button><button class="btn danger full mt" data-a="k-del" data-id="'+esc(x.id)+'">Löschen</button><button class="btn full mt" data-a="player-open" data-id="'+esc(x.pid)+'">Zurück</button>',{t:'kEdit'})},
+ 'k-save':b=>{const id=b.dataset.id,x=DB.kfines.find(y=>y.id===id);if(!x)return;
+  const name=($('#keName').value||'').trim().slice(0,60),cnt=kcount($('#keCount').value),date=$('#keDate').value,done=$('#keDone').checked;
+  if(!name){toast('Bitte eine Bezeichnung eingeben');return}if(!cnt){toast('Bitte 1 bis 20 Kästen eingeben');return}if(!isKey(date)||date>todayKey()){toast('Bitte ein gültiges Datum wählen');return}
+  if(change(db=>{const y=db.kfines.find(z=>z.id===id);y.name=name;y.count=cnt;y.date=date;y.note=($('#keNote').value||'').trim().slice(0,200);if(done&&!y.done)y.doneDate=todayKey();if(!done)y.doneDate=null;y.done=done},'Kasten-Strafe gespeichert'))playerSheet(x.pid)},
+ 'k-del':b=>{const id=b.dataset.id,x=DB.kfines.find(y=>y.id===id);if(!x)return;if(change(db=>{db.kfines=db.kfines.filter(y=>y.id!==id)},'Kasten-Strafe gelöscht'))playerSheet(x.pid)},
  'pay-kasten':async b=>{const id=b.dataset.id,p=player(id);if(!p)return;const v=DB.settings.kasten,pl=kastenPlan(id,v);if(!pl.total){toast('Keine offenen Strafen');return}
   const msg=p.name+' bringt einen Kasten (Wert '+money(v)+').\n\n'+(pl.rest?'Damit sind '+money(pl.covered)+' beglichen, '+money(pl.rest)+' bleiben offen.':pl.total<v?'Damit sind alle offenen '+money(pl.total)+' beglichen. Der Rest des Kastenwerts verfällt.':'Damit sind alle offenen Strafen beglichen.')+'\n\nDas Geld kommt nicht in die Kasse.';
   if(!await ask(msg,'🍺 Eintragen'))return;
@@ -658,10 +716,11 @@ const A={
  'cat-open':()=>catSheet(),
  'cat-new':()=>catEdit(null),
  'cat-edit':b=>catEdit(b.dataset.id),
- 'cat-save':b=>{const id=b.dataset.id,name=($('#caName').value||'').trim().slice(0,60),amt=parseMoney($('#caAmount').value);
-  if(!name){toast('Bitte eine Bezeichnung eingeben');return}if(!amt){toast('Bitte einen gültigen Betrag eingeben');return}
+ 'ca-unit':b=>{CEU.name=$('#caName').value;CEU.unit=b.dataset.v==='kasten'?'kasten':'eur';CEU.val=CEU.unit==='kasten'?'1':'';catEdit(b.dataset.id||null,true)},
+ 'cat-save':b=>{const id=b.dataset.id,name=($('#caName').value||'').trim().slice(0,60),unit=CEU&&CEU.unit==='kasten'?'kasten':'eur',amt=unit==='kasten'?kcount($('#caAmount').value):parseMoney($('#caAmount').value);
+  if(!name){toast('Bitte eine Bezeichnung eingeben');return}if(!amt){toast(unit==='kasten'?'Bitte 1 bis 20 Kästen eingeben':'Bitte einen gültigen Betrag eingeben');return}
   if(DB.catalog.some(c=>c.id!==id&&c.name.toLowerCase()===name.toLowerCase())){toast('Diese Strafe gibt es schon');return}
-  if(change(db=>{if(id)Object.assign(db.catalog.find(c=>c.id===id),{name,amount:amt});else db.catalog.push({id:uid(),name,amount:amt})},'Katalog gespeichert'))catSheet()},
+  if(change(db=>{if(id)Object.assign(db.catalog.find(c=>c.id===id),{name,unit,amount:amt});else db.catalog.push({id:uid(),name,unit,amount:amt})},'Katalog gespeichert'))catSheet()},
  'cat-del':b=>{const id=b.dataset.id;if(change(db=>{db.catalog=db.catalog.filter(c=>c.id!==id)},'Aus dem Katalog gelöscht'))catSheet()},
  'arch-open':()=>archSheet(),
  /* Einstellungen */
@@ -685,7 +744,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
  const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}
 });
-document.addEventListener('input',e=>{if(FS&&(e.target.id==='fsAmount')){fsSync();const b=$('#fsBtn');if(b)b.textContent=fineBtnLabel()}});
+document.addEventListener('input',e=>{if(FS&&(e.target.id==='fsAmount'||e.target.id==='fsCount')){fsSync();const b=$('#fsBtn');if(b)b.textContent=fineBtnLabel()}});
 $('#impFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)doImport(f)});
 window.addEventListener('hashchange',route);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').hidden&&$('#lock').hidden)closeSheet()});
