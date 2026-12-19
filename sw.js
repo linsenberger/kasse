@@ -1,5 +1,5 @@
-﻿// Offline-UnterstÃ¼tzung: speichert die App-Dateien, damit die Kasse auch ohne Internet startet.
-// Die Kassendaten liegen NICHT hier, sondern im Speicher der App auf dem GerÃ¤t.
+// Offline-Unterstützung: speichert die App-Dateien, damit die Kasse auch ohne Internet startet.
+// Die Kassendaten liegen NICHT hier, sondern im Speicher der App auf dem Gerät.
 const CACHE = 'kasse-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
