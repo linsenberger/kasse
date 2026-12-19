@@ -171,6 +171,12 @@ button.kpi{text-align:left;width:100%}
 .cnt{display:flex;align-items:center;gap:8px}
 .cnt button{width:46px;height:46px;flex:none;border-radius:12px;background:var(--card2);font-size:22px;font-weight:700}
 .cnt input{text-align:center;font-weight:800;font-size:18px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:5px 10px;background:var(--card2);color:var(--ink)}
+.bdg-ic{margin-left:6px;font-size:14px;letter-spacing:1px}
+.pbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}
+.pbars .bc .stk{width:70%;display:flex;flex-direction:column-reverse;border-radius:4px 4px 1px 1px;overflow:hidden;min-height:2px;background:#20242c}
+.pbars .bc .stk i{display:block}
 .ksec{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
 .ksec h3{font-size:15px;margin:10px 0 2px;color:var(--gold)}
 .delta{position:absolute;right:16px;top:14px;font-weight:800;font-size:18px;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -400,12 +406,12 @@ const mvRow=x=>x.k==='kas'?'<button class="li" data-a="kasten-open" data-id="'+e
 
 let PSORT='open';
 function vPlayers(){
- const ps=activePlayers().map(p=>({p,s:pStats(p.id)}));
+ const ps=activePlayers().map(p=>({p,s:pStats(p.id)})),BG=badges();
  if(PSORT==='open')ps.sort((a,b)=>b.s.open-a.s.open||a.p.name.localeCompare(b.p.name,'de'));
  let h=head('Spieler',ps.length+(ps.length===1?' Spieler':' Spieler')+' im Kader','<button class="ib" data-a="player-add" aria-label="Spieler hinzufügen" style="font-size:22px;font-weight:700">+</button>');
  if(!ps.length)return h+'<div class="card"><div class="empty">Noch keine Spieler.<br>Tippe auf <b>+</b>, du kannst auch mehrere Namen auf einmal eintragen.</div><button class="btn pri full" data-a="player-add">Spieler hinzufügen</button></div>';
  h+='<div class="chips" style="margin-bottom:12px" role="group" aria-label="Sortierung"><button class="chip '+(PSORT==='open'?'on':'')+'" data-a="psort" data-v="open">Nach offenem Betrag</button><button class="chip '+(PSORT==='name'?'on':'')+'" data-a="psort" data-v="name">Nach Name</button></div>';
- h+='<div class="card"><div class="list">'+ps.map(({p,s})=>'<button class="li" data-a="player-open" data-id="'+esc(p.id)+'">'+av(p)+'<div class="grow"><div class="nm">'+esc(p.name)+'</div><div class="sub">'+s.n+(s.n===1?' Strafe':' Strafen')+' · gesamt '+money(s.total)+'</div></div>'+(()=>{const k=kStats(p.id);return '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">'+(s.open>0?'<span class="amt open">'+money(s.open)+'</span>':'')+(k.open?'<span class="ktag">🍺 '+k.open+'</span>':'')+(!s.open&&!k.open?'<span class="tag ok">'+(s.n||k.n?'alles erledigt':'keine Strafen')+'</span>':'')+'</div>'})()+'</button>').join('')+'</div></div>';
+ h+='<div class="card"><div class="list">'+ps.map(({p,s})=>'<button class="li" data-a="player-open" data-id="'+esc(p.id)+'">'+av(p)+'<div class="grow"><div class="nm">'+esc(p.name)+((BG.get(p.id)||[]).length?'<span class="bdg-ic" aria-label="Abzeichen: '+esc((BG.get(p.id)||[]).map(k=>BADGES[k][1]).join(', '))+'">'+(BG.get(p.id)||[]).map(k=>BADGES[k][0]).join('')+'</span>':'')+'</div><div class="sub">'+s.n+(s.n===1?' Strafe':' Strafen')+' · gesamt '+money(s.total)+'</div></div>'+(()=>{const k=kStats(p.id);return '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">'+(s.open>0?'<span class="amt open">'+money(s.open)+'</span>':'')+(k.open?'<span class="ktag">🍺 '+k.open+'</span>':'')+(!s.open&&!k.open?'<span class="tag ok">'+(s.n||k.n?'alles erledigt':'keine Strafen')+'</span>':'')+'</div>'})()+'</button>').join('')+'</div></div>';
  const arc=DB.players.filter(p=>p.archived).length;
  if(arc)h+='<button class="btn full" data-a="arch-open">Ausgeschiedene Spieler ('+arc+')</button>';
  return h;
@@ -426,6 +432,9 @@ function vStats(){
  for(const o of byP.values())o.sc=o.a+o.k*KV;
  const rk=[...byP].sort((a,b)=>b[1].sc-a[1].sc||(b[1].n+b[1].kn)-(a[1].n+a[1].kn));const mx=rk.length?Math.max(1,rk[0][1].sc):1;const anyK=rk.some(([,o])=>o.k);
  h+='<div class="card"><h2>Strafen-Rangliste</h2>'+(rk.length?rk.map(([pid,o],i)=>{const p=player(pid);return '<button class="rk" style="width:100%;text-align:left" data-a="player-open" data-id="'+esc(pid)+'"><span class="pos">'+(i<3?['🥇','🥈','🥉'][i]:i+1)+'</span><div class="grow"><div class="row" style="justify-content:space-between"><b style="overflow-wrap:anywhere">'+esc(p?p.name:'?')+(p&&p.archived?' <span class="tag arc">ausgeschieden</span>':'')+'</b><b class="num" style="white-space:nowrap">'+(o.a||!o.k?money(o.a):'')+(o.k?(o.a?' + ':'')+'<span style="color:var(--gold)">🍺 '+o.k+'</span>':'')+'</b></div><div class="sub">'+[o.n?o.n+(o.n===1?' Strafe':' Strafen'):'',o.kn?o.kn+(o.kn===1?' Kasten-Strafe':' Kasten-Strafen'):''].filter(Boolean).join(' · ')+'</div><div class="bar" style="display:flex;overflow:hidden;background:none;width:'+Math.max(4,o.sc/mx*100)+'%"><i style="flex:'+o.a+';background:var(--bad)"></i><i style="flex:'+(o.k*KV)+';background:var(--gold)"></i></div></div></button>'}).join('')+(anyK?'<p class="sub mt" style="margin-bottom:0">Für die Reihenfolge zählt ein Kasten wie '+money(KV)+' (Kastenwert, änderbar unter „Mehr“).</p>':''):'<div class="empty">Keine Strafen in diesem Zeitraum.</div>')+'</div>';
+ // Abzeichen
+ {const bg=badges(),rows=Object.keys(BADGES).map(k=>{const who=[...bg].filter(([,ks])=>ks.includes(k)).map(([pid])=>pname(pid));return who.length?'<div class="li"><span class="av" style="background:var(--card2);font-size:18px">'+BADGES[k][0]+'</span><div class="grow"><div class="nm">'+BADGES[k][1]+'</div><div class="sub">'+esc(BADGES[k][2])+'</div></div><span class="sub" style="text-align:right;max-width:40%;overflow-wrap:anywhere;color:var(--ink);font-weight:700">'+esc(who.join(', '))+'</span></div>':''}).join('');
+  if(rows)h+='<div class="card"><h2>Abzeichen</h2><div class="list">'+rows+'</div><p class="sub mt" style="margin-bottom:0">Werden automatisch vergeben und gelten für die aktuelle Saison.</p></div>'}
  // Häufigste Strafen
  const byN=new Map();for(const f of fs){const o=byN.get(f.name)||{n:0,a:0};o.n++;o.a+=f.amount;byN.set(f.name,o)}
  const tn=[...byN].sort((a,b)=>b[1].n-a[1].n||b[1].a-a[1].a);
@@ -469,12 +478,14 @@ function playerSheet(id){
  const p=player(id);if(!p)return;const s=pStats(id);
  const fs=DB.fines.filter(f=>f.pid===id).sort((a,b)=>(a.paid-b.paid)||(a.date<b.date?1:a.date>b.date?-1:b.created-a.created));
  let h='<div class="row" style="margin-bottom:14px">'+av(p)+'<div class="grow"><h2 style="margin:0;overflow-wrap:anywhere">'+esc(p.name)+'</h2>'+(p.archived?'<span class="tag arc">ausgeschieden</span>':'<div class="sub">'+s.n+(s.n===1?' Strafe':' Strafen')+' insgesamt</div>')+'</div><button class="ib" data-a="player-menu" data-id="'+esc(id)+'" aria-label="Optionen für '+esc(p.name)+'">'+IC.dots+'</button></div>';
+ h+=badgeHtml(badges().get(id));
  h+='<div class="g3" style="text-align:center;margin-bottom:12px"><div class="kpi open"><b>'+money(s.open)+'</b><span>offen</span></div><div class="kpi"><b style="color:var(--ok)">'+money(s.paid)+'</b><span>bezahlt</span></div><div class="kpi"><b>'+money(s.total)+'</b><span>gesamt</span></div></div>';
- h+='<div class="g2" style="margin-bottom:12px">'+(p.archived?'':'<button class="btn pri" data-a="fine-new" data-pid="'+esc(id)+'">+ Strafe</button>')+(s.open>0?'<button class="btn ok" data-a="pay-all" data-id="'+esc(id)+'">Alles bar bezahlt</button>':'')+'</div>'+(s.open>0?'<button class="btn beer full" data-a="pay-kasten" data-id="'+esc(id)+'" style="margin:-2px 0 12px">🍺 Mit Kasten zahlen · '+money(DB.settings.kasten)+'</button>':'')+(s.kasN?'<p class="sub" style="margin:-4px 2px 10px">🍺 Schon '+s.kasN+(s.kasN===1?' Kasten':' Kästen')+' gebracht</p>':'');
+ h+='<div class="g2" style="margin-bottom:12px">'+(p.archived?'':'<button class="btn pri" data-a="fine-new" data-pid="'+esc(id)+'">+ Strafe</button>')+(s.open>0?'<button class="btn ok" data-a="pay-all" data-id="'+esc(id)+'">Alles bar bezahlt</button>':'')+'</div>'+(s.open>0?'<button class="btn beer full" data-a="pay-kasten" data-id="'+esc(id)+'" style="margin:-2px 0 12px">🍺 Mit Kasten zahlen · '+money(DB.settings.kasten)+'</button>':'')+(s.open>0||kStats(id).open?'<button class="btn full" data-a="remind" data-id="'+esc(id)+'" style="margin:-2px 0 12px">📲 Zahlungserinnerung senden</button>':'')+(s.kasN?'<p class="sub" style="margin:-4px 2px 10px">🍺 Schon '+s.kasN+(s.kasN===1?' Kasten':' Kästen')+' gebracht</p>':'');
  const kf=DB.kfines.filter(x=>x.pid===id).sort((a,b)=>(a.done-b.done)||(a.date<b.date?1:a.date>b.date?-1:b.created-a.created));
  h+='<div>'+(fs.length?fs.map(fineRow).join(''):(kf.length?'':'<div class="empty">Noch keine Strafen.</div>'))+'</div>';
  if(kf.length){const ko=sum(kf.filter(x=>!x.done),x=>x.count);h+='<div class="ksec"><h3>🍺 Kasten-Strafen'+(ko?' · '+ko+' offen':'')+'</h3>'+kf.map(kRow).join('')+'</div>'}
  h+='<button class="btn full mt" data-a="sheet-close">Schließen</button>';
+ h=h.replace(/<button class="btn full mt" data-a="sheet-close">Schließen<\/button>$/,'')+pHistory(id)+'<button class="btn full mt" data-a="sheet-close">Schließen</button>';
  openSheet(h,{t:'player',id});
 }
 const kRow=x=>'<div class="fr'+(x.done?' paid':'')+'"><button class="pay'+(x.done?' on kas':'')+'" data-a="k-toggle" data-id="'+esc(x.id)+'" role="checkbox" aria-checked="'+x.done+'" aria-label="'+esc(x.name)+' '+(x.done?'als offen markieren':'als gebracht markieren')+'">'+IC.check+'</button><button class="grow" style="text-align:left;min-width:0" data-a="k-edit" data-id="'+esc(x.id)+'"><div class="nm">'+esc(x.name)+'</div><div class="sub">'+fmtD(x.date)+(x.done?' · gebracht '+fmtS(x.doneDate||x.date):' · offen')+(x.note?' · '+esc(x.note):'')+'</div></button><span class="amt" style="color:var(--gold)">🍺 '+x.count+'</span></div>';
@@ -577,6 +588,48 @@ function shareText(){
  if(ko.length)t+='\n🍺 Offene Kästen:\n'+ko.map(x=>'• '+x.p.name+': '+x.ks.map(k=>k.count+'× '+k.name).join(', ')).join('\n')+'\n';
  return t;
 }
+/* Spaß-Abzeichen (werden bei jedem Anzeigen neu berechnet) */
+const BADGES={king:['👑','Strafenkönig','Die meisten Strafen dieser Saison (Kästen zählen mit Kastenwert)'],hero:['🍺','Kasten-Held','Die meisten Kästen dieser Saison gebracht'],late:['⏰','Zuspät-Profi','Am häufigsten zu spät in dieser Saison'],fast:['💸','Schnellzahler','Mindestens 3 Strafen diese Saison – alle bezahlt'],white:['😇','Weiße Weste','Seit 30 Tagen keine Strafe']};
+function badges(){
+ const from=seasonStart(new Date()),d30=dk(new Date(Date.now()-30*864e5)),KV=DB.settings.kasten,map=new Map(),add=(pid,k)=>{if(!map.has(pid))map.set(pid,[]);map.get(pid).push(k)};
+ const top=(vals,key)=>{let mx=0;for(const v of vals.values())mx=Math.max(mx,v);if(mx>0)for(const [pid,v] of vals)if(v===mx)add(pid,key)};
+ const sc=new Map(),hero=new Map(),late=new Map();
+ for(const x of DB.fines)if(x.date>=from){sc.set(x.pid,(sc.get(x.pid)||0)+x.amount);if(/spät/i.test(x.name))late.set(x.pid,(late.get(x.pid)||0)+1)}
+ for(const x of DB.kfines){if(x.date>=from)sc.set(x.pid,(sc.get(x.pid)||0)+x.count*KV);if(x.done&&(x.doneDate||x.date)>=from)hero.set(x.pid,(hero.get(x.pid)||0)+x.count)}
+ for(const k of DB.kasten)if(k.date>=from)hero.set(k.pid,(hero.get(k.pid)||0)+1);
+ for(const [pid,v] of late)if(v<2)late.delete(pid);
+ top(sc,'king');top(hero,'hero');top(late,'late');
+ for(const p of DB.players){if(p.archived)continue;
+  const fs=DB.fines.filter(x=>x.pid===p.id&&x.date>=from);if(fs.length>=3&&fs.every(x=>x.paid))add(p.id,'fast');
+  const old=(p.created||0)<=Date.now()-30*864e5;if(old&&!DB.fines.some(x=>x.pid===p.id&&x.date>=d30)&&!DB.kfines.some(x=>x.pid===p.id&&x.date>=d30))add(p.id,'white')}
+ return map;
+}
+const badgeHtml=keys=>keys&&keys.length?'<div class="badges">'+keys.map(k=>'<span class="badge" title="'+esc(BADGES[k][2])+'">'+BADGES[k][0]+' '+BADGES[k][1]+'</span>').join('')+'</div>':'';
+/* Zahlungserinnerung als fertige Nachricht */
+function remindText(pid){
+ const p=player(pid);if(!p)return '';const first=p.name.split(' ')[0];
+ const fs=DB.fines.filter(x=>x.pid===pid&&!x.paid).sort((a,b)=>a.date<b.date?-1:1),ks=DB.kfines.filter(x=>x.pid===pid&&!x.done);
+ let t='Hey '+first+' 👋\nKleine Erinnerung aus der '+(DB.settings.team?'Kasse von '+DB.settings.team:'Mannschaftskasse')+':\n';
+ if(fs.length)t+='\nOffen: '+money(sum(fs,x=>x.amount))+'\n'+fs.map(x=>'• '+x.name+' ('+fmtS(x.date)+'): '+money(x.amount)).join('\n')+'\n';
+ if(ks.length)t+='\n🍺 Noch offen: '+ks.map(x=>x.count+'× Kasten ('+x.name+')').join(', ')+'\n';
+ return t+'\nDanke dir! 🙏';
+}
+async function doRemind(pid){
+ const t=remindText(pid);if(!t)return;
+ try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(t);toast('Nachricht kopiert – jetzt in WhatsApp einfügen');return}catch(e){}
+ openSheet('<h2>Erinnerung</h2><textarea rows="10" readonly>'+esc(t)+'</textarea><button class="btn full mt" data-a="player-open" data-id="'+esc(pid)+'">Zurück</button>');
+}
+/* Verlauf: letzte 6 Monate eines Spielers */
+function pHistory(pid){
+ const fs=DB.fines.filter(x=>x.pid===pid),ks=DB.kfines.filter(x=>x.pid===pid);if(!fs.length&&!ks.length)return '';
+ const KV=DB.settings.kasten,now=new Date(),ms=[];
+ for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),k=d.getFullYear()+'-'+pad2(d.getMonth()+1);const a=sum(fs.filter(x=>x.date.slice(0,7)===k),x=>x.amount),c=sum(ks.filter(x=>x.date.slice(0,7)===k),x=>x.count);ms.push({l:MONS[d.getMonth()],a,c,v:a+c*KV})}
+ const mx=Math.max(1,...ms.map(m=>m.v));
+ const cnt=new Map();for(const x of fs)cnt.set(x.name,(cnt.get(x.name)||0)+1);for(const x of ks)cnt.set(x.name,(cnt.get(x.name)||0)+1);
+ const fav=[...cnt].sort((a,b)=>b[1]-a[1])[0];
+ return '<div class="ksec"><h3 style="color:var(--ink)">Verlauf · letzte 6 Monate</h3><div class="pbars">'+ms.map(m=>'<div class="bc" title="'+esc(m.l+': '+money(m.a)+(m.c?' + '+m.c+' '+kWord(m.c):''))+'"><small style="color:var(--ink);font-size:9px;min-height:11px;white-space:nowrap">'+(m.a?Math.round(m.a/100)+' €':'')+(m.c?' 🍺'+m.c:'')+'</small><div class="stk" style="height:'+(m.v/mx*100)+'%"><i style="flex:'+m.a+';background:var(--bad)"></i><i style="flex:'+(m.c*KV)+';background:var(--gold)"></i></div><small>'+m.l+'</small></div>').join('')+'</div>'+(fav?'<p class="sub" style="margin:8px 2px 0">Häufigste Strafe: <b style="color:var(--ink)">'+esc(fav[0])+'</b> ('+fav[1]+'×)</p>':'')+'</div>';
+}
 async function doShare(){
  const t=shareText();
  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -672,6 +725,7 @@ const A={
  'toggle-paid':b=>{const id=b.dataset.id,f=DB.fines.find(x=>x.id===id);if(!f)return;const on=!f.paid;
   if(change(db=>{const x=db.fines.find(y=>y.id===id);x.paid=on;x.paidDate=on?todayKey():null;x.via=null;x.kid=null},on?money(f.amount)+' als bezahlt verbucht':'Wieder als offen markiert'))anim(document.querySelector('#sheet [data-a=toggle-paid][data-id="'+id+'"]'),[{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.6},{transform:'scale(1)'}],{duration:300,easing:EASE_OUT})},
  kopen:()=>kOpenSheet(),
+ remind:b=>doRemind(b.dataset.id),
  'k-toggle':b=>{const id=b.dataset.id,x=DB.kfines.find(y=>y.id===id);if(!x)return;const on=!x.done;
   if(change(db=>{const y=db.kfines.find(z=>z.id===id);y.done=on;y.doneDate=on?todayKey():null},on?'🍺 '+x.count+' '+kWord(x.count)+' von '+pname(x.pid)+' gebracht – Prost!':'Wieder als offen markiert'))anim(document.querySelector('#sheet [data-a=k-toggle][data-id="'+id+'"]'),[{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.6},{transform:'scale(1)'}],{duration:300,easing:EASE_OUT})},
  'k-edit':b=>{const x=DB.kfines.find(y=>y.id===b.dataset.id);if(!x)return;
