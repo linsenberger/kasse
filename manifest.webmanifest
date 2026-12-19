@@ -1,0 +1,17 @@
+{
+  "name": "Mannschaftskasse",
+  "short_name": "Kasse",
+  "description": "Private Mannschaftskasse: Strafen, Zahlungen, Ausgaben und Kassenstand.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "lang": "de",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
