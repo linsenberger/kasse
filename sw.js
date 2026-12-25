@@ -1,6 +1,6 @@
 // Offline-Unterstützung: speichert die App-Dateien, damit die Kasse auch ohne Internet startet.
 // Die Kassendaten liegen NICHT hier, sondern im Speicher der App auf dem Gerät.
-const CACHE = 'kasse-v5';
+const CACHE = 'kasse-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
